@@ -7,6 +7,8 @@ import 'widgets/search_bar.dart';
 import 'widgets/location_card.dart';
 import 'ar_screen.dart'; 
 
+import 'package:flutter_tts/flutter_tts.dart';
+
 void main() {
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
@@ -44,6 +46,20 @@ class NavigationHome extends StatefulWidget {
 class _NavigationHomeState extends State<NavigationHome> with SingleTickerProviderStateMixin {
   LocationModel? _selectedDestination;
   bool _isNavigating = false;
+  final FlutterTts flutterTts = FlutterTts();
+
+  @override
+  void initState() {
+    super.initState();
+    _initTts();
+  }
+  
+  Future<void> _initTts() async {
+    await flutterTts.setLanguage("en-US");
+    await flutterTts.setSpeechRate(0.5);
+    await flutterTts.setVolume(1.0);
+    await flutterTts.setPitch(1.0);
+  }
 
   void _onLocationSelected(LocationModel loc) {
     setState(() {
@@ -56,6 +72,7 @@ class _NavigationHomeState extends State<NavigationHome> with SingleTickerProvid
     setState(() {
       _isNavigating = true;
     });
+    flutterTts.speak('Navigation started. Navigating to ${_selectedDestination!.name}. Continue straight for 100 meters.');
   }
 
   void _cancelNavigation() {
@@ -63,6 +80,7 @@ class _NavigationHomeState extends State<NavigationHome> with SingleTickerProvid
       _isNavigating = false;
       _selectedDestination = null;
     });
+    flutterTts.stop();
   }
 
   @override
