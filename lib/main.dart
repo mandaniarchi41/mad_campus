@@ -1,122 +1,287 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'map_screen.dart';
+import 'models/location_model.dart';
+import 'widgets/search_bar.dart';
+import 'widgets/location_card.dart';
+import 'ar_screen.dart'; 
 
 void main() {
-  runApp(const MyApp());
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.dark,
+  ));
+  runApp(const UniNavProApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class UniNavProApp extends StatelessWidget {
+  const UniNavProApp({Key? key}) : super(key: key);
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
+      title: 'UniNav Pro',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+        useMaterial3: true,
+        colorSchemeSeed: const Color(0xFF673AB7),
+        scaffoldBackgroundColor: const Color(0xFFF7FAFC),
+        fontFamily: 'Inter',
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      home: const NavigationHome(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+class NavigationHome extends StatefulWidget {
+  const NavigationHome({Key? key}) : super(key: key);
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<NavigationHome> createState() => _NavigationHomeState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _NavigationHomeState extends State<NavigationHome> with SingleTickerProviderStateMixin {
+  LocationModel? _selectedDestination;
+  bool _isNavigating = false;
 
-  void _incrementCounter() {
+  void _onLocationSelected(LocationModel loc) {
     setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
+      _selectedDestination = loc;
+      _isNavigating = false;
+    });
+  }
+
+  void _startNavigation() {
+    setState(() {
+      _isNavigating = true;
+    });
+  }
+
+  void _cancelNavigation() {
+    setState(() {
+      _isNavigating = false;
+      _selectedDestination = null;
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
     return Scaffold(
-      appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
-      ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: <Widget>[
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+      extendBodyBehindAppBar: true,
+      body: Stack(
+        children: [
+          MapScreen(
+            selectedDestination: _selectedDestination,
+            isNavigating: _isNavigating,
+            onMarkerTapped: _onLocationSelected,
+          ),
+          
+          // Gradient fading app bar area
+          Positioned(
+            top: 0, left: 0, right: 0,
+            height: 120,
+            child: IgnorePointer(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.white.withOpacity(0.8), Colors.white.withOpacity(0.0)],
+                  )
+                ),
+              ),
             ),
-          ],
+          ),
+          
+          // Search Bar or Navigation Header
+          Positioned(
+             top: MediaQuery.of(context).padding.top + 10,
+             left: 20, right: 20,
+             child: !_isNavigating 
+                 ? CustomSearchBar(onSelected: _onLocationSelected)
+                 : _buildNavHeader(),
+          ),
+
+          // Chips for Quick Access
+          if (!_isNavigating)
+             Positioned(
+               top: MediaQuery.of(context).padding.top + 80,
+               left: 0, right: 0,
+               child: SizedBox(
+                 height: 40,
+                 child: ListView.builder(
+                   padding: const EdgeInsets.symmetric(horizontal: 20),
+                   scrollDirection: Axis.horizontal,
+                   itemCount: CampusData.locations.length,
+                   itemBuilder: (context, idx) {
+                     final loc = CampusData.locations[idx];
+                     return Padding(
+                       padding: const EdgeInsets.only(right: 10),
+                       child: ActionChip(
+                         avatar: const Icon(Icons.place_rounded, size: 16),
+                         label: Text(loc.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                         backgroundColor: Colors.white.withOpacity(0.9),
+                         elevation: 2,
+                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                         onPressed: () => _onLocationSelected(loc),
+                       ),
+                     );
+                   }
+                 )
+               )
+             ),
+
+          // AR Button & Current Location
+          Positioned(
+            right: 20,
+            bottom: _isNavigating ? 300 : (_selectedDestination != null ? 240 : 40),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!_isNavigating)
+                  FloatingActionButton(
+                    heroTag: 'ar_btn',
+                    backgroundColor: const Color(0xFF673AB7),
+                    foregroundColor: Colors.white,
+                    mini: true,
+                    elevation: 4,
+                    onPressed: () {
+                      if (_selectedDestination == null) {
+                         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Select destination first!')));
+                         return;
+                      }
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => ARScreen(destinationName: _selectedDestination!.name)));
+                    },
+                    child: const Icon(Icons.view_in_ar_rounded),
+                  ),
+                const SizedBox(height: 15),
+                FloatingActionButton(
+                  heroTag: 'loc_btn',
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF673AB7),
+                  elevation: 4,
+                  onPressed: () {},
+                  child: const Icon(Icons.my_location_rounded),
+                ),
+              ],
+            ),
+          ),
+          
+          // Bottom Navigation Card or Draggable Sheet
+          if (_selectedDestination != null && !_isNavigating)
+            Positioned(
+              left: 0, right: 0, bottom: 0,
+              child: LocationDetailsCard(
+                location: _selectedDestination!,
+                onStartNav: _startNavigation,
+                onClose: _cancelNavigation,
+              ),
+            ),
+
+          if (_isNavigating)
+             _buildInteractiveBottomSheet(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNavHeader() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          decoration: BoxDecoration(
+            color: const Color(0xFF673AB7).withOpacity(0.85),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.navigation_rounded, color: Colors.white),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text('Navigating to ${_selectedDestination!.name}', 
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)
+                ),
+              )
+            ],
+          ),
         ),
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ), // This trailing comma makes auto-formatting nicer for build methods.
+    );
+  }
+
+  Widget _buildInteractiveBottomSheet() {
+    return DraggableScrollableSheet(
+      initialChildSize: 0.35,
+      minChildSize: 0.2,
+      maxChildSize: 0.6,
+      builder: (BuildContext context, ScrollController scrollController) {
+        return Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 20, offset: const Offset(0, -5))]
+          ),
+          child: ListView(
+            controller: scrollController,
+            padding: const EdgeInsets.all(24),
+            children: [
+              Center(
+                child: Container(
+                  width: 40, height: 5,
+                  decoration: BoxDecoration(color: Colors.grey[300], borderRadius: BorderRadius.circular(10)),
+                )
+              ),
+              const SizedBox(height: 20),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), shape: BoxShape.circle),
+                    child: const Icon(Icons.turn_right_rounded, color: Colors.blue, size: 32),
+                  ),
+                  const SizedBox(width: 16),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Turn right', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                        SizedBox(height: 4),
+                        Text('In 50m, turn right at the courtyard.', style: TextStyle(color: Colors.grey, fontSize: 16)),
+                      ],
+                    ),
+                  )
+                ],
+              ),
+              const Padding(padding: EdgeInsets.symmetric(vertical: 24), child: Divider()),
+              const ListTile(
+                leading: Icon(Icons.straight_rounded),
+                title: Text('Continue straight for 100m', style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
+              const ListTile(
+                leading: Icon(Icons.turn_left_rounded),
+                title: Text('Turn left near fountain', style: TextStyle(fontWeight: FontWeight.w600)),
+              ),
+              const SizedBox(height: 20),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  foregroundColor: Colors.redAccent,
+                  side: const BorderSide(color: Colors.redAccent),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))
+                ),
+                onPressed: _cancelNavigation, 
+                icon: const Icon(Icons.close_rounded), 
+                label: const Text('End Route', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))
+              )
+            ],
+          ),
+        );
+      },
     );
   }
 }
