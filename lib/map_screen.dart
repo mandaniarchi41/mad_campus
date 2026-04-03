@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'models/location_model.dart';
 import 'dart:ui';
+import 'package:flutter_map/flutter_map.dart' as fm;
+import 'package:latlong2/latlong.dart' as ll;
 
 class MapScreen extends StatefulWidget {
   final LocationModel? selectedDestination;
@@ -137,63 +139,59 @@ class _MapScreenState extends State<MapScreen> {
   }
 
   Widget _buildOfflineFallback() {
-    return Container(
-      decoration: const BoxDecoration(
-         gradient: LinearGradient(
-           colors: [Color(0xFFE2E2E2), Color(0xFFC9D6FF)],
-           begin: Alignment.topLeft,
-           end: Alignment.bottomRight,
-         ),
+    ll.LatLng userCenter = ll.LatLng(CampusData.userLocation.latitude, CampusData.userLocation.longitude);
+    ll.LatLng? destCenter;
+    if (widget.selectedDestination != null) {
+      destCenter = ll.LatLng(widget.selectedDestination!.position.latitude, widget.selectedDestination!.position.longitude);
+    }
+
+    return fm.FlutterMap(
+      options: fm.MapOptions(
+        initialCenter: destCenter ?? userCenter,
+        initialZoom: destCenter != null ? 18.0 : 16.5,
       ),
-      child: Center(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(24),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 50),
-              decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.5),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: Colors.white.withOpacity(0.7), width: 1.5),
-                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 20)],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.indigo.withOpacity(0.1)),
-                    padding: const EdgeInsets.all(20),
-                    child: const Icon(Icons.location_off_rounded, size: 60, color: Colors.indigo),
-                  ),
-                  const SizedBox(height: 24),
-                  const Text('Offline Mode Active', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.indigo)),
-                  const SizedBox(height: 12),
-                  const Text('Simulating map navigation visually\nbecause real-time tiles are unsupported.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
-                  if (widget.selectedDestination != null) ...[
-                     const SizedBox(height: 32),
-                     Container(
-                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                       decoration: BoxDecoration(color: Colors.indigo, borderRadius: BorderRadius.circular(20)),
-                       child: Column(
-                         children: [
-                           Text(widget.selectedDestination!.name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.white)),
-                           if (widget.isNavigating)
-                             const Padding(
-                               padding: EdgeInsets.only(top: 8.0),
-                               child: Text('Routing...', style: TextStyle(color: Colors.white70)),
-                             ),
-                         ],
-                       ),
-                     )
-                  ]
-                ],
-              ),
-            ),
-          ),
+      children: [
+        fm.TileLayer(
+          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          userAgentPackageName: 'com.example.uni_nav_pro',
         ),
-      ),
+        if (widget.isNavigating && destCenter != null)
+          fm.PolylineLayer(
+            polylines: [
+              fm.Polyline(
+                points: [userCenter, destCenter],
+                color: const Color(0xFF673AB7),
+                strokeWidth: 6.0,
+              ),
+            ],
+          ),
+        fm.MarkerLayer(
+          markers: [
+            fm.Marker(
+              point: userCenter,
+              width: 50,
+              height: 50,
+              child: const Icon(Icons.my_location, color: Colors.blue, size: 40),
+            ),
+            ...CampusData.locations.map((loc) {
+              bool isSelected = widget.selectedDestination?.id == loc.id;
+              return fm.Marker(
+                point: ll.LatLng(loc.position.latitude, loc.position.longitude),
+                width: 40,
+                height: 40,
+                child: GestureDetector(
+                  onTap: () => widget.onMarkerTapped(loc),
+                  child: Icon(
+                    Icons.location_on, 
+                    color: isSelected ? Colors.red : Colors.deepPurple, 
+                    size: isSelected ? 40 : 30,
+                  ),
+                ),
+              );
+            }).toList(),
+          ],
+        ),
+      ],
     );
   }
 }
